@@ -14,6 +14,7 @@ interface TamilNaduMapProps {
   onMapClick?: (lat: number, lng: number) => void;
   onLocateGps?: () => void;
   showCenterControls?: boolean;
+  showTopBar?: boolean;
 }
 
 export const TamilNaduMap: React.FC<TamilNaduMapProps> = ({
@@ -27,6 +28,7 @@ export const TamilNaduMap: React.FC<TamilNaduMapProps> = ({
   onMapClick,
   onLocateGps,
   showCenterControls = true,
+  showTopBar = true,
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const leafletMapRef = useRef<L.Map | null>(null);
@@ -76,10 +78,44 @@ export const TamilNaduMap: React.FC<TamilNaduMapProps> = ({
 
       leafletMapRef.current = map;
 
+      const safeInvalidate = () => {
+        const el = mapContainerRef.current;
+        if (
+          leafletMapRef.current &&
+          el &&
+          el.offsetWidth > 0 &&
+          el.offsetHeight > 0
+        ) {
+          try {
+            leafletMapRef.current.invalidateSize({ animate: false });
+          } catch {
+            // Ignore transient resize errors during unmount
+          }
+        }
+      };
+
       // Force recalculation of map container dimensions
-      setTimeout(() => {
-        map.invalidateSize();
-      }, 200);
+      const timerId = setTimeout(safeInvalidate, 200);
+
+      // Listen for window & container resizes to maintain full-screen map dimensions
+      let resizeObserver: ResizeObserver | null = null;
+      if (typeof ResizeObserver !== 'undefined' && mapContainerRef.current) {
+        resizeObserver = new ResizeObserver(() => {
+          safeInvalidate();
+        });
+        resizeObserver.observe(mapContainerRef.current);
+      }
+
+      return () => {
+        clearTimeout(timerId);
+        if (resizeObserver) {
+          resizeObserver.disconnect();
+        }
+        if (leafletMapRef.current) {
+          leafletMapRef.current.remove();
+          leafletMapRef.current = null;
+        }
+      };
     }
 
     return () => {
@@ -203,13 +239,18 @@ export const TamilNaduMap: React.FC<TamilNaduMapProps> = ({
       polyline.forEach((p) => bounds.push(p));
     }
 
-    // Auto fit map view to cover pickup, destination, and route
-    if (bounds.length > 0) {
-      map.fitBounds(bounds, {
-        padding: [50, 50],
-        maxZoom: 15,
-        animate: true,
-      });
+    // Auto fit map view to cover pickup, destination, and route when container is visible
+    const el = mapContainerRef.current;
+    if (bounds.length > 0 && el && el.offsetWidth > 0 && el.offsetHeight > 0) {
+      try {
+        map.fitBounds(bounds, {
+          padding: [50, 50],
+          maxZoom: 15,
+          animate: true,
+        });
+      } catch {
+        // Ignore if container becomes hidden during breakpoint switch
+      }
     }
   }, [pickup, destination, polyline, driverCoords, vehicleType]);
 
@@ -231,40 +272,39 @@ export const TamilNaduMap: React.FC<TamilNaduMapProps> = ({
       {/* Map Container */}
       <div ref={mapContainerRef} className="h-full w-full z-0 cursor-crosshair" />
 
-      {/* Floating Status & Engine Pills */}
-      <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none z-20">
-        <div className="pointer-events-auto flex items-center gap-1.5 bg-slate-900/90 dark:bg-brand-surface/90 backdrop-blur-md px-3 py-1.5 rounded-full border border-slate-700/80 text-white text-xs shadow-md">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-          <span className="font-semibold text-amber-400">Tirunelveli</span>
-          <span className="text-slate-400">•</span>
-          <span className="text-slate-300 truncate max-w-[150px]">
-            {pickup ? pickup.name : 'Tap map to set location'}
-          </span>
+      {/* Floating Status & GPS Pills (only shown when parent requests compact top bar) */}
+      {showTopBar && (
+        <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none z-20">
+          <div className="pointer-events-auto flex items-center gap-1.5 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-full border border-slate-200 text-slate-900 text-xs shadow-sm">
+            <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
+            <span className="font-bold text-slate-900 truncate max-w-[170px]">
+              {pickup ? pickup.name : 'Tap map to set location'}
+            </span>
+          </div>
+
+          {onLocateGps && (
+            <button
+              type="button"
+              onClick={onLocateGps}
+              className="pointer-events-auto flex items-center gap-1.5 bg-white/95 hover:bg-white backdrop-blur-md px-3 py-1.5 rounded-full border border-slate-200 text-slate-900 text-xs font-semibold shadow-sm transition-all active:scale-95 cursor-pointer"
+            >
+              <Navigation className="w-3.5 h-3.5 text-emerald-600" />
+              <span>GPS</span>
+            </button>
+          )}
         </div>
+      )}
 
-        {/* Locate me quick pill */}
-        {onLocateGps && (
-          <button
-            type="button"
-            onClick={onLocateGps}
-            className="pointer-events-auto flex items-center gap-1.5 bg-slate-900/95 hover:bg-slate-850 backdrop-blur-md px-3 py-1.5 rounded-full border border-emerald-500/40 text-emerald-400 text-xs font-semibold shadow-md transition-all active:scale-95 cursor-pointer"
-          >
-            <Navigation className="w-3.5 h-3.5" />
-            <span>Exact GPS</span>
-          </button>
-        )}
-      </div>
-
-      {/* Center Controls */}
+      {/* GPS Recenter Button positioned cleanly above bottom-right Leaflet zoom controls */}
       {showCenterControls && (
-        <div className="absolute bottom-4 right-3 flex flex-col gap-2 z-20">
+        <div className="absolute bottom-24 right-2.5 flex flex-col gap-2 z-20">
           <button
             type="button"
             onClick={handleCenterOnLocation}
-            title="Get Exact GPS Location"
-            className="w-10 h-10 rounded-full bg-slate-900/95 hover:bg-slate-800 backdrop-blur-md border border-slate-700 text-amber-400 hover:text-amber-300 flex items-center justify-center shadow-lg transition-transform active:scale-95 cursor-pointer"
+            title="Recenter to Exact GPS Location"
+            className="w-9 h-9 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 flex items-center justify-center shadow-md transition-transform active:scale-95 cursor-pointer"
           >
-            <Navigation className="w-4 h-4" />
+            <Navigation className="w-4 h-4 text-emerald-600" />
           </button>
         </div>
       )}

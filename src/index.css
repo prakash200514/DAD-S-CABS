@@ -64,12 +64,12 @@
   animation: driver-pulse 2s infinite;
 }
 
-/* Leaflet map custom override to fit sleek dark/light theme */
+/* Leaflet map custom override to fit clean light commercial theme */
 .leaflet-container {
   width: 100%;
   height: 100%;
   z-index: 10;
-  background-color: #0f172a;
+  background-color: #f1f5f9;
 }
 .leaflet-control-attribution {
   display: none !important;

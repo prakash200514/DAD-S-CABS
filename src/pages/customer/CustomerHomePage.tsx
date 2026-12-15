@@ -1,64 +1,61 @@
-import React, { useState } from 'react';
-import { useAuthStore } from '../../store/authStore';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useBookingStore } from '../../store/bookingStore';
-import { useLangStore } from '../../store/langStore';
 import { TamilNaduMap } from '../../components/map/TamilNaduMap';
 import { LocationSearchModal } from '../../components/customer/LocationSearchModal';
 import { AdjustLocationMapModal } from '../../components/customer/AdjustLocationMapModal';
 import { RideCompletedModal } from '../../components/customer/RideCompletedModal';
-import { AiBookingSheet } from '../../components/customer/AiBookingSheet';
+import { BrandLogo } from '../../components/common/BrandLogo';
 import { TNLocation } from '../../types';
-import { findNearestTirunelveliLocation } from '../../services/locationService';
 import {
-  MapPin,
-  Search,
-  Bell,
-  Clock,
-  Navigation,
-  Compass,
-  Phone,
-  MessageCircle,
-  Share2,
-  CheckCircle2,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpDown,
+  Banknote,
   Check,
-  ChevronDown,
-  Bot,
-  AlertTriangle,
-  Car,
-  X,
+  CheckCircle2,
+  Clock,
+  MapPin,
   Maximize2,
+  MessageCircle,
+  Navigation,
+  Phone,
+  ShieldCheck,
+  Smartphone,
+  User,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
 export const CustomerHomePage: React.FC = () => {
-  const { currentUser } = useAuthStore();
-  const { t } = useLangStore();
   const {
     pickup,
     destination,
     vehicleType,
+    paymentMethod,
     distanceKm,
     durationMin,
     routePolyline,
-    estimatedFare,
     fareMin,
     fareMax,
     activeBooking,
     driverCoords,
     setPickup,
     setDestination,
+    setPaymentMethod,
+    swapLocations,
     useCurrentGpsLocation,
-    setVehicleType,
     createBooking,
     cancelActiveBooking,
     completeActiveBooking,
     rateBooking,
   } = useBookingStore();
 
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
   const [isLocating, setIsLocating] = useState(false);
 
-  // Screen Stages matching the mockup:
-  // 'home' | 'route' | 'confirmed' | 'tracking'
+  // Screen Stages: 'home' | 'route' | 'confirmed' | 'tracking'
   const [screenStage, setScreenStage] = useState<
     'home' | 'route' | 'confirmed' | 'tracking'
   >(activeBooking ? 'tracking' : 'home');
@@ -68,8 +65,15 @@ export const CustomerHomePage: React.FC = () => {
   >(null);
   const [isAdjustMapOpen, setIsAdjustMapOpen] = useState(false);
   const [adjustLocationType, setAdjustLocationType] = useState<'pickup' | 'destination'>('pickup');
-  const [isAiSheetOpen, setIsAiSheetOpen] = useState(false);
   const [completedBookingToReview, setCompletedBookingToReview] = useState<any>(null);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const handleChange = () => setIsDesktop(mq.matches);
+    handleChange();
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
 
   const handleOpenAdjustMap = (type: 'pickup' | 'destination' = 'pickup') => {
     setAdjustLocationType(type);
@@ -82,12 +86,9 @@ export const CustomerHomePage: React.FC = () => {
     setIsLocating(false);
   };
 
-  const handleMapClick = (lat: number, lng: number) => {
-    // When clicking the map preview, open the full-screen interactive location adjuster!
+  const handleMapClick = () => {
     handleOpenAdjustMap('pickup');
   };
-
-
 
   const handleOpenSearch = (type: 'pickup' | 'destination') => {
     setSearchModalType(type);
@@ -108,19 +109,25 @@ export const CustomerHomePage: React.FC = () => {
   const handleConfirmRideClick = () => {
     createBooking();
     setScreenStage('confirmed');
-
     try {
       confetti({
-        particleCount: 75,
-        spread: 80,
-        origin: { y: 0.4 },
-        colors: ['#F5A623', '#10B981', '#3B82F6', '#FFFFFF'],
+        particleCount: 60,
+        spread: 70,
+        origin: { y: 0.45 },
+        colors: ['#F59E0B', '#10B981', '#0F172A'],
       });
-    } catch (e) {}
+    } catch {
+      // Ignore confetti error
+    }
   };
 
   const handleTrackRideClick = () => {
     setScreenStage('tracking');
+  };
+
+  const handleCancelRide = () => {
+    cancelActiveBooking('Cancelled by customer');
+    setScreenStage('home');
   };
 
   const handleCallDriver = () => {
@@ -129,12 +136,12 @@ export const CustomerHomePage: React.FC = () => {
 
   const handleWhatsAppDriver = () => {
     const text = encodeURIComponent(
-      `Hello Ravi Kumar, I am waiting for ride #${activeBooking?.bookingCode || 'ATC1025'} at ${pickup.name}.`
+      `Hello Ravi Kumar, I am waiting for ride ${activeBooking?.bookingCode || '#ATC1025'} at ${pickup.name}.`
     );
     window.open(`https://wa.me/919443187654?text=${text}`, '_blank');
   };
 
-  const handleSimulateFinishTrip = () => {
+  const handleCompleteTrip = () => {
     if (activeBooking) {
       setCompletedBookingToReview(activeBooking);
       completeActiveBooking();
@@ -142,372 +149,560 @@ export const CustomerHomePage: React.FC = () => {
     }
   };
 
-  return (
-    <div className="relative flex-1 flex flex-col h-full min-h-0 overflow-hidden bg-[#06090E] select-none">
-      {/* ------------------------------------------------------------- */}
-      {/* 1. HOME SCREEN STATE (Exact match to Home Screen in image)     */}
-      {/* ------------------------------------------------------------- */}
-      {screenStage === 'home' && (
-        <div className="flex-1 flex flex-col justify-between max-w-md mx-auto w-full bg-white sm:rounded-[40px] sm:my-3 sm:shadow-[0_25px_60px_-15px_rgba(0,0,0,0.7)] overflow-hidden relative border-0 sm:border-[10px] border-slate-900 ring-1 ring-slate-800">
-          {/* Top Status Bar (9:41) */}
-          <div className="px-5 pt-3 pb-2 flex items-center justify-between text-xs text-slate-800 font-semibold z-20">
-            <span>9:41</span>
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px]">●●●●</span>
-              <span>WiFi</span>
-              <div className="w-5 h-2.5 rounded-sm border border-slate-800 p-0.5">
-                <div className="h-full bg-slate-800 rounded-xs w-3/4"></div>
-              </div>
-            </div>
+  const renderLocationInputs = () => (
+    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 relative">
+      {/* Vertical connector */}
+      <div className="absolute left-[29px] top-[52px] bottom-[44px] w-px bg-slate-300 pointer-events-none" />
+
+      {/* Swap button */}
+      <button
+        type="button"
+        onClick={swapLocations}
+        title="Swap pickup and destination"
+        className="absolute right-4 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-white border border-slate-200 hover:border-slate-900 text-slate-700 flex items-center justify-center shadow-xs transition-colors cursor-pointer"
+      >
+        <ArrowUpDown className="w-3.5 h-3.5" />
+      </button>
+
+      {/* Pickup Row */}
+      <div className="pb-2.5">
+        <div className="flex items-center justify-between pb-1 px-1">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            Pickup
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => handleOpenAdjustMap('pickup')}
+              className="text-[11px] font-semibold text-slate-700 hover:text-slate-950 bg-white hover:bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md flex items-center gap-1 transition-colors cursor-pointer"
+            >
+              <MapPin className="w-3 h-3 text-amber-600" />
+              <span>Pin on Map</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleUseLiveGps}
+              className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-md flex items-center gap-1 transition-colors cursor-pointer"
+            >
+              <Navigation className={`w-3 h-3 ${isLocating ? 'animate-spin' : ''}`} />
+              <span>{isLocating ? 'Locating' : 'GPS'}</span>
+            </button>
           </div>
+        </div>
 
-          {/* User Greeting & Notification */}
-          <div className="px-5 py-2 flex items-center justify-between z-20">
-            <div className="flex items-center gap-2.5">
-              <img
-                src={currentUser?.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80'}
-                alt="User"
-                className="w-10 h-10 rounded-full object-cover border border-[#F5A623]"
-              />
-              <div>
-                <span className="text-[11px] text-slate-400 font-medium block">Vanakkam!</span>
-                <h3 className="font-extrabold text-slate-900 text-sm">Where are you going?</h3>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setIsAiSheetOpen(true)}
-                className="w-8 h-8 rounded-full bg-amber-500/10 text-amber-500 hover:bg-amber-500 hover:text-slate-950 flex items-center justify-center transition-colors cursor-pointer"
-                title="AI Booking"
-              >
-                <Bot className="w-4 h-4" />
-              </button>
-              <div className="relative w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-700">
-                <Bell className="w-4 h-4" />
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#F5A623]"></span>
-              </div>
-            </div>
+        <button
+          type="button"
+          onClick={() => handleOpenSearch('pickup')}
+          className="w-full text-left flex items-center gap-3 p-2 rounded-xl hover:bg-white border border-transparent hover:border-slate-200 transition-colors cursor-pointer pr-10"
+        >
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 ring-4 ring-emerald-100 flex-shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-slate-950 truncate">{pickup.name}</p>
+            <p className="text-xs text-slate-500 truncate">{pickup.address}</p>
           </div>
+        </button>
+      </div>
 
-          {/* Local Auto Cab Badge Banner */}
-          <div className="px-5 pt-0.5 pb-1 z-20">
-            <div className="bg-amber-500/10 border border-amber-500/25 px-3 py-1.5 rounded-xl flex items-center justify-between text-xs">
-              <div className="flex items-center gap-2 font-black text-slate-900">
-                <span className="text-sm">🛺</span>
-                <span>Local Auto Cab</span>
-                <span className="text-[10px] text-slate-500 font-medium">• Tirunelveli Inter-City Fleet</span>
-              </div>
-              <span className="text-[9px] bg-emerald-600 text-white font-extrabold px-2 py-0.5 rounded-full uppercase tracking-tight">
-                Active Now
+      <div className="border-t border-slate-200 mx-2 my-1" />
+
+      {/* Destination Row */}
+      <div className="pt-2">
+        <div className="flex items-center justify-between pb-1 px-1">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            Drop-off
+          </span>
+          <button
+            type="button"
+            onClick={() => handleOpenAdjustMap('destination')}
+            className="text-[11px] font-semibold text-slate-700 hover:text-slate-950 bg-white hover:bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md flex items-center gap-1 transition-colors cursor-pointer"
+          >
+            <MapPin className="w-3 h-3 text-slate-600" />
+            <span>Pin on Map</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => handleOpenSearch('destination')}
+          className="w-full text-left flex items-center gap-3 p-2 rounded-xl hover:bg-white border border-transparent hover:border-slate-200 transition-colors cursor-pointer pr-10"
+        >
+          <span className="w-2.5 h-2.5 rounded-xs bg-slate-900 ring-4 ring-slate-200 flex-shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-slate-950 truncate">
+              {destination.name || 'Enter drop-off location'}
+            </p>
+            <p className="text-xs text-slate-500 truncate">{destination.address}</p>
+          </div>
+        </button>
+      </div>
+    </div>
+  );
+
+  const renderBookingStageContent = () => {
+    if (screenStage === 'home') {
+      return (
+        <div className="space-y-4">
+          {renderLocationInputs()}
+
+          {/* Compact Route Metrics */}
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+              <span className="text-[11px] text-slate-500 font-medium block">Distance</span>
+              <span className="text-sm font-extrabold text-slate-950">{distanceKm} km</span>
+            </div>
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+              <span className="text-[11px] text-slate-500 font-medium block">Est. Time</span>
+              <span className="text-sm font-extrabold text-slate-950">{durationMin} min</span>
+            </div>
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-3">
+              <span className="text-[11px] text-amber-800 font-medium block">Meter Fare</span>
+              <span className="text-sm font-extrabold text-slate-950">
+                ₹{fareMin}–{fareMax}
               </span>
             </div>
           </div>
 
-          {/* Location Input Card */}
-          <div className="px-5 py-1 z-20">
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-xs">
-              {/* Pickup field with real name and One-Tap Exact GPS button */}
-              <div>
-                <div className="flex items-center justify-between pb-1 px-1">
-                  <span className="text-[10px] text-slate-400 font-medium">Pickup Location</span>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleOpenAdjustMap('pickup');
-                      }}
-                      className="text-[10px] text-amber-800 hover:text-amber-900 font-bold flex items-center gap-1 cursor-pointer bg-amber-50 hover:bg-amber-100 px-2 py-0.5 rounded-full border border-amber-200 transition-colors"
-                      title="Move map to adjust pickup location"
-                    >
-                      <MapPin className="w-2.5 h-2.5 text-amber-600" />
-                      <span>Set on Map</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleUseLiveGps();
-                      }}
-                      className="text-[10px] text-emerald-600 hover:text-emerald-700 font-bold flex items-center gap-1 cursor-pointer bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-200 transition-colors"
-                    >
-                      <Navigation className="w-2.5 h-2.5" />
-                      <span>{isLocating ? 'Locating...' : 'Use Exact GPS'}</span>
-                    </button>
-                  </div>
-                </div>
-                <div
-                  onClick={() => handleOpenSearch('pickup')}
-                  className="flex items-center gap-3 cursor-pointer group hover:bg-white p-1.5 rounded-xl transition-colors border border-transparent hover:border-slate-200"
-                >
-                  <div className="w-3 h-3 rounded-full bg-emerald-500 flex-shrink-0 ring-4 ring-emerald-100"></div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-bold text-slate-900 truncate">
-                      {pickup.name}
-                    </p>
-                    <span className="text-[10px] text-slate-500 block truncate">
-                      {pickup.address}
-                    </span>
-                  </div>
-                </div>
-              </div>
+          <div className="flex items-start gap-2.5 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
+            <span>
+              Standard TN 72 meter rate (no surge). Pay directly to your auto driver by Cash or UPI.
+            </span>
+          </div>
+        </div>
+      );
+    }
 
-              <div className="border-t border-slate-200 mx-1"></div>
+    if (screenStage === 'route') {
+      return (
+        <div className="space-y-4">
+          <button
+            type="button"
+            onClick={() => setScreenStage('home')}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-950 cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Change route</span>
+          </button>
 
-              {/* Destination field */}
-              <div>
-                <div className="flex items-center justify-between pb-1 px-1">
-                  <span className="text-[10px] text-slate-400 font-medium">Destination</span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleOpenAdjustMap('destination');
-                    }}
-                    className="text-[10px] text-slate-700 hover:text-slate-900 font-bold flex items-center gap-1 cursor-pointer bg-slate-100 hover:bg-slate-200 px-2 py-0.5 rounded-full border border-slate-200 transition-colors"
-                    title="Move map to set destination"
-                  >
-                    <MapPin className="w-2.5 h-2.5 text-slate-500" />
-                    <span>Set on Map</span>
-                  </button>
-                </div>
-                <div
-                  onClick={() => handleOpenSearch('destination')}
-                  className="flex items-center gap-3 cursor-pointer group hover:bg-white p-1.5 rounded-xl transition-colors border border-transparent hover:border-slate-200"
-                >
-                  <div className="w-3 h-3 rounded-full border-2 border-slate-400 flex-shrink-0 ring-4 ring-slate-100"></div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-bold text-slate-900 truncate">
-                      {destination.name || 'Enter destination'}
-                    </p>
-                    <span className="text-[10px] text-slate-500 block truncate">
-                      {destination.address}
-                    </span>
-                  </div>
-                </div>
+          {/* Route Summary */}
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1 text-xs">
+            <div className="flex items-center gap-2 font-bold text-slate-950 truncate">
+              <span className="w-2 h-2 rounded-full bg-emerald-600 flex-shrink-0" />
+              <span className="truncate">{pickup.name}</span>
+            </div>
+            <div className="flex items-center gap-2 font-bold text-slate-950 truncate">
+              <span className="w-2 h-2 rounded-xs bg-slate-900 flex-shrink-0" />
+              <span className="truncate">{destination.name}</span>
+            </div>
+            <p className="text-slate-500 pt-1">
+              {distanceKm} km road route • ~{durationMin} min
+            </p>
+          </div>
+
+          {/* Selected Auto Option */}
+          <div className="border-2 border-slate-900 bg-white rounded-xl p-4 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-lg bg-amber-100 border border-amber-200 flex items-center justify-center p-1.5">
+                <img
+                  src="/assets/topdown_auto.svg"
+                  alt="City Auto"
+                  className="w-full h-full object-contain"
+                />
               </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h4 className="font-bold text-sm text-slate-950">City Auto Rickshaw</h4>
+                  <span className="text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">
+                    No Surge
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  3 Seats • Bajaj RE / TN 72 Metered
+                </p>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="font-extrabold text-base text-slate-950">
+                ₹{fareMin}–{fareMax}
+              </p>
+              <p className="text-[11px] text-slate-500">3 min away</p>
             </div>
           </div>
 
-          {/* Interactive Map Preview (Supports Map Tap & Full Screen Expand) */}
+          {/* Payment Method Toggle */}
+          <div className="space-y-1.5">
+            <span className="text-xs font-semibold text-slate-600 block">
+              Pay Driver Directly Via
+            </span>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPaymentMethod('UPI')}
+                className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                  paymentMethod === 'UPI'
+                    ? 'border-slate-900 bg-slate-900 text-white'
+                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400'
+                }`}
+              >
+                <Smartphone className="w-4 h-4" />
+                <span>UPI (GPay / PhonePe)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaymentMethod('CASH')}
+                className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                  paymentMethod === 'CASH'
+                    ? 'border-slate-900 bg-slate-900 text-white'
+                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400'
+                }`}
+              >
+                <Banknote className="w-4 h-4" />
+                <span>Cash</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (screenStage === 'confirmed') {
+      return (
+        <div className="space-y-4">
+          <div className="flex items-center gap-3 p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl">
+            <div className="w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center flex-shrink-0">
+              <Check className="w-5 h-5 stroke-[3]" />
+            </div>
+            <div>
+              <h3 className="text-sm font-extrabold text-slate-950">Ride Confirmed</h3>
+              <p className="text-xs text-slate-600">
+                Booking ID{' '}
+                <span className="font-bold text-slate-900">
+                  {activeBooking?.bookingCode || '#ATC1025'}
+                </span>{' '}
+                • Arriving in 5 min
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-4">
+            <div className="flex items-center gap-3.5">
+              <img
+                src="/assets/driver-avatar.svg"
+                alt="Ravi Kumar"
+                className="w-12 h-12 rounded-full object-cover border border-amber-400 bg-amber-50 flex-shrink-0"
+              />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <h4 className="font-bold text-sm text-slate-950">Ravi Kumar</h4>
+                  <span className="text-xs font-bold text-amber-600">★ 4.8</span>
+                </div>
+                <p className="text-xs text-slate-600 font-medium">Auto • TN 72 AB 4587</p>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Payment: <span className="font-semibold text-slate-800">{paymentMethod}</span>
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={handleCallDriver}
+                className="py-2.5 rounded-lg border border-slate-200 hover:border-slate-900 bg-white text-slate-900 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Phone className="w-3.5 h-3.5" />
+                <span>Call Driver</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleWhatsAppDriver}
+                className="py-2.5 rounded-lg border border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>WhatsApp</span>
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleCancelRide}
+            className="w-full py-2 text-xs font-semibold text-slate-500 hover:text-red-600 transition-colors cursor-pointer"
+          >
+            Cancel Booking
+          </button>
+        </div>
+      );
+    }
+
+    // Tracking stage
+    return (
+      <div className="space-y-4">
+        <div className="bg-emerald-50 border border-emerald-200 p-3.5 rounded-xl flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 animate-pulse" />
+            <div>
+              <h4 className="font-bold text-xs text-slate-950">Driver En Route to Pickup</h4>
+              <p className="text-[11px] text-slate-600">Estimated arrival: 5 min</p>
+            </div>
+          </div>
+          <span className="text-xs font-bold text-slate-800 font-mono">
+            {activeBooking?.bookingCode || '#ATC1025'}
+          </span>
+        </div>
+
+        {/* Status Steps */}
+        <div className="grid grid-cols-4 gap-1 text-center py-2 border-y border-slate-200">
+          {[
+            { name: 'Assigned', done: true },
+            { name: 'Arriving', done: true },
+            { name: 'On Trip', done: false },
+            { name: 'Reached', done: false },
+          ].map((step) => (
+            <div key={step.name} className="flex flex-col items-center gap-1">
+              <div
+                className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                  step.done ? 'bg-slate-900 text-white' : 'bg-slate-200 text-slate-500'
+                }`}
+              >
+                {step.done ? <Check className="w-3.5 h-3.5" /> : '•'}
+              </div>
+              <span className="text-[11px] font-medium text-slate-700">{step.name}</span>
+            </div>
+          ))}
+        </div>
+
+        {/* Driver Row */}
+        <div className="flex items-center justify-between p-3.5 bg-slate-50 rounded-xl border border-slate-200">
+          <div className="flex items-center gap-3">
+            <img
+              src="/assets/driver-avatar.svg"
+              alt="Ravi Kumar"
+              className="w-10 h-10 rounded-full object-cover border border-amber-400 bg-amber-50"
+            />
+            <div>
+              <h4 className="font-bold text-xs text-slate-950">Ravi Kumar ★ 4.8</h4>
+              <span className="text-[11px] text-slate-500 font-mono">TN 72 AB 4587</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCallDriver}
+              title="Call Driver"
+              className="w-8 h-8 rounded-lg bg-slate-900 hover:bg-slate-800 text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <Phone className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleWhatsAppDriver}
+              title="WhatsApp Driver"
+              className="w-8 h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <MessageCircle className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={handleCancelRide}
+            className="py-2.5 rounded-xl border border-slate-200 hover:border-red-300 hover:text-red-600 text-slate-700 font-semibold text-xs transition-colors cursor-pointer"
+          >
+            Cancel Ride
+          </button>
+          <button
+            type="button"
+            onClick={handleCompleteTrip}
+            className="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <CheckCircle2 className="w-4 h-4" />
+            <span>Complete Trip</span>
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  const renderPrimaryCta = () => {
+    if (screenStage === 'home') {
+      return (
+        <button
+          type="button"
+          onClick={handleBookRideClick}
+          className="w-full py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-[0.99] text-slate-950 font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <span>See Auto &amp; Meter Fare</span>
+          <ArrowRight className="w-4 h-4" />
+        </button>
+      );
+    }
+    if (screenStage === 'route') {
+      return (
+        <button
+          type="button"
+          onClick={handleConfirmRideClick}
+          className="w-full py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-bold text-sm transition-all cursor-pointer"
+        >
+          Confirm Auto Booking
+        </button>
+      );
+    }
+    if (screenStage === 'confirmed') {
+      return (
+        <button
+          type="button"
+          onClick={handleTrackRideClick}
+          className="w-full py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-[0.99] text-slate-950 font-bold text-sm transition-all cursor-pointer"
+        >
+          Track Live Location
+        </button>
+      );
+    }
+    return null;
+  };
+
+  return (
+    <div className="relative flex-1 flex flex-col lg:flex-row h-full min-h-0 overflow-hidden bg-white text-slate-900 select-none">
+      {/* ------------------------------------------------------------- */}
+      {/* MOBILE VIEW (< 1024px): Clean full-screen web app layout       */}
+      {/* ------------------------------------------------------------- */}
+      {!isDesktop && (
+        <div className="flex-1 flex flex-col h-full min-h-0 overflow-y-auto bg-white">
+          {/* Mobile Top App Bar */}
+          <header className="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-white sticky top-0 z-20">
+            <BrandLogo variant="light" size="sm" showTagline={false} showBadge={false} />
+            <Link
+              to="/"
+              className="text-xs font-semibold text-slate-600 hover:text-slate-950 px-2.5 py-1 rounded-md border border-slate-200"
+            >
+              Tariff &amp; Info
+            </Link>
+          </header>
+
+          {/* Mobile Interactive Map Preview */}
           <div
             onClick={() => handleOpenAdjustMap('pickup')}
-            className="mx-5 my-2 rounded-2xl overflow-hidden border border-slate-200 shadow-inner relative h-48 sm:h-52 w-[calc(100%-40px)] flex-shrink-0 cursor-pointer group"
+            className="relative h-56 sm:h-64 w-full border-b border-slate-200 flex-shrink-0 cursor-pointer"
           >
-            {/* Top Right "Full Screen Map" Button Matching User Reference */}
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 handleOpenAdjustMap('pickup');
               }}
-              className="absolute top-2.5 right-2.5 z-20 bg-slate-900/90 hover:bg-slate-950 text-white font-bold text-[10px] px-2.5 py-1.5 rounded-full shadow-lg border border-slate-700/80 flex items-center gap-1.5 transition-transform active:scale-95 cursor-pointer backdrop-blur-xs"
+              className="absolute bottom-3 left-3 z-20 bg-white/95 hover:bg-white text-slate-900 font-semibold text-xs px-3 py-1.5 rounded-lg shadow-md border border-slate-200 flex items-center gap-1.5 cursor-pointer"
             >
-              <Maximize2 className="w-3 h-3 text-[#F5A623]" />
+              <Maximize2 className="w-3.5 h-3.5 text-amber-600" />
               <span>Full Screen Map</span>
             </button>
 
-            {/* Tap hint banner */}
-            <div className="absolute bottom-2 left-2 z-20 bg-white/90 dark:bg-slate-900/90 text-slate-800 dark:text-slate-200 text-[10px] font-semibold px-2 py-0.5 rounded-md shadow-xs pointer-events-none backdrop-blur-xs border border-slate-200 dark:border-slate-800">
-              Tap map to adjust location
-            </div>
-
             <TamilNaduMap
               pickup={pickup}
               destination={destination}
               polyline={routePolyline}
-              vehicleType="AUTO"
-              interactive={true}
-              showCenterControls={true}
-              onMapClick={handleMapClick}
-              onLocateGps={handleUseLiveGps}
-            />
-          </div>
-
-          {/* Mini Metric Pills: 6.8 km Distance, 15 min Time, ₹119-144 Fare */}
-          <div className="px-5 py-1 flex items-center justify-between text-center">
-            <div className="flex-1 p-2 bg-slate-50 border border-slate-200 rounded-xl mx-1">
-              <span className="text-xs font-black text-slate-900 block">{distanceKm} km</span>
-              <span className="text-[10px] text-slate-400">Distance</span>
-            </div>
-            <div className="flex-1 p-2 bg-slate-50 border border-slate-200 rounded-xl mx-1">
-              <span className="text-xs font-black text-slate-900 block">{durationMin} min</span>
-              <span className="text-[10px] text-slate-400">Time</span>
-            </div>
-            <div className="flex-1 p-2 bg-slate-50 border border-slate-200 rounded-xl mx-1">
-              <span className="text-xs font-black text-slate-900 block">₹{fareMin}-{fareMax}</span>
-              <span className="text-[10px] text-slate-400">Fare</span>
-            </div>
-          </div>
-
-          {/* Primary CTA Button: Book Ride */}
-          <div className="p-5 pt-2">
-            <button
-              onClick={handleBookRideClick}
-              className="w-full py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 active:scale-[0.98] text-slate-950 font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <span>Book Auto Ride</span>
-              <span>→</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ------------------------------------------------------------- */}
-      {/* 2. MAP & ROUTE SCREEN (Exact match to Map & Route in image)    */}
-      {/* ------------------------------------------------------------- */}
-      {screenStage === 'route' && (
-        <div className="flex-1 flex flex-col justify-between max-w-md mx-auto w-full bg-slate-900 sm:rounded-[40px] sm:my-3 sm:shadow-[0_25px_60px_-15px_rgba(0,0,0,0.7)] overflow-hidden relative border-0 sm:border-[10px] border-slate-900 ring-1 ring-slate-800">
-          {/* Full Screen Interactive Map Layer */}
-          <div className="absolute inset-0 z-0">
-            <TamilNaduMap
-              pickup={pickup}
-              destination={destination}
-              polyline={routePolyline}
+              driverCoords={screenStage === 'tracking' ? driverCoords : undefined}
               vehicleType={vehicleType}
               interactive={true}
+              showCenterControls={true}
+              showTopBar={true}
               onMapClick={handleMapClick}
               onLocateGps={handleUseLiveGps}
             />
           </div>
 
-          {/* Floating Top Route Pill: Green Pin, Tirunelveli Junction, 6.8 km • 15 min */}
-          <div className="p-4 z-20">
-            <div className="bg-white/95 backdrop-blur-md rounded-2xl p-3 shadow-lg border border-slate-200 flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center flex-shrink-0">
-                <MapPin className="w-4 h-4" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <h4 className="font-extrabold text-slate-900 text-sm truncate">
-                  {destination.name}
-                </h4>
-                <p className="text-xs text-slate-500">
-                  {distanceKm} km • {durationMin} min
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Bottom Floating Route Card: Auto • ₹120-150 + Confirm Ride */}
-          <div className="p-4 z-20 space-y-3">
-            <div className="bg-white/95 backdrop-blur-md rounded-2xl p-3 shadow-lg border border-slate-200 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-slate-900 text-sm">
-                  Local Auto • ₹{fareMin}-{fareMax}
-                </span>
-              </div>
-              <ChevronDown className="w-4 h-4 text-slate-500" />
-            </div>
-
-            <button
-              onClick={handleConfirmRideClick}
-              className="w-full py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 active:scale-[0.98] text-slate-950 font-bold text-sm shadow-sm transition-all cursor-pointer"
-            >
-              Confirm Ride
-            </button>
+          {/* Mobile Booking Panel */}
+          <div className="p-4 space-y-4 flex-1">
+            {renderBookingStageContent()}
+            {renderPrimaryCta() && <div className="pt-1 pb-4">{renderPrimaryCta()}</div>}
           </div>
         </div>
       )}
 
       {/* ------------------------------------------------------------- */}
-      {/* 3. BOOKING CONFIRMED (Exact match to Booking Confirmed in image)*/}
+      {/* DESKTOP VIEW (>= 1024px): Commercial Split-Screen Workspace   */}
       {/* ------------------------------------------------------------- */}
-      {screenStage === 'confirmed' && (
-        <div className="flex-1 flex flex-col justify-between max-w-md mx-auto w-full bg-[#080B0F] text-white sm:rounded-[40px] sm:my-3 sm:shadow-[0_25px_60px_-15px_rgba(0,0,0,0.7)] overflow-hidden relative border-0 sm:border-[10px] border-slate-900 ring-1 ring-slate-800 select-none">
-          {/* Top Status Bar (9:41) */}
-          <div className="px-5 pt-3 pb-2 flex items-center justify-between text-xs text-slate-400 font-semibold z-20">
-            <span>9:41</span>
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px]">●●●●</span>
-              <span>WiFi</span>
-              <div className="w-5 h-2.5 rounded-sm border border-slate-400 p-0.5">
-                <div className="h-full bg-white rounded-xs w-3/4"></div>
+      {isDesktop && (
+        <div className="flex flex-row w-full h-full min-h-0 overflow-hidden bg-slate-100">
+          {/* Left Desktop Booking Sidebar */}
+          <aside className="w-[420px] xl:w-[450px] h-full flex flex-col justify-between bg-white border-r border-slate-200 z-20 flex-shrink-0">
+            {/* Desktop Header + Quick Navigation */}
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+              <Link to="/" title="Back to Home">
+                <BrandLogo variant="light" size="sm" showTagline={false} showBadge={false} />
+              </Link>
+              <nav className="flex items-center gap-4 text-xs font-semibold text-slate-600">
+                <Link
+                  to="/app/history"
+                  className="hover:text-slate-950 flex items-center gap-1 transition-colors"
+                >
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>Bookings</span>
+                </Link>
+                <Link
+                  to="/app/profile"
+                  className="hover:text-slate-950 flex items-center gap-1 transition-colors"
+                >
+                  <User className="w-3.5 h-3.5" />
+                  <span>Account</span>
+                </Link>
+              </nav>
+            </div>
+
+            {/* Sidebar Body */}
+            <div className="flex-1 overflow-y-auto p-6 space-y-5">
+              <div>
+                <h1 className="text-xl font-extrabold text-slate-950 tracking-tight">
+                  {screenStage === 'home' && 'Book an Auto in Tirunelveli'}
+                  {screenStage === 'route' && 'Review Ride & Fare'}
+                  {screenStage === 'confirmed' && 'Driver Assigned'}
+                  {screenStage === 'tracking' && 'Live Ride Status'}
+                </h1>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Tirunelveli Inter-City Auto Service (TN 72)
+                </p>
               </div>
-            </div>
-          </div>
 
-          {/* Center Confirmation with Green Check Circle & ID */}
-          <div className="flex flex-col items-center text-center my-auto px-6 space-y-4 z-20 animate-in zoom-in-95 duration-300">
-            {/* Green Check Circle */}
-            <div className="w-20 h-20 rounded-full bg-[#10B981] text-white flex items-center justify-center shadow-[0_0_30px_rgba(16,185,129,0.45)]">
-              <Check className="w-10 h-10 stroke-[3.5]" />
+              {renderBookingStageContent()}
             </div>
 
-            <div className="space-y-1">
-              <h2 className="text-2xl font-black text-white">Ride Confirmed!</h2>
-              <p className="text-xs text-slate-400">
-                Booking ID <span className="text-[#F5A623] font-bold">#ATC1025</span>
-              </p>
-            </div>
+            {/* Sidebar Footer Action */}
+            {renderPrimaryCta() && (
+              <div className="p-6 pt-4 border-t border-slate-200 bg-white">
+                {renderPrimaryCta()}
+              </div>
+            )}
+          </aside>
 
-            {/* Driver Card with White Background */}
-            <div className="w-full bg-white rounded-3xl p-5 shadow-2xl text-slate-900 text-left space-y-4 mt-2">
-              <div className="flex items-center gap-3">
-                <img
-                  src="https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=160&q=80"
-                  alt="Ravi Kumar"
-                  className="w-14 h-14 rounded-full object-cover border-2 border-[#F5A623]"
-                />
-                <div className="flex-1">
-                  <div className="flex items-center gap-2">
-                    <h4 className="font-extrabold text-base text-slate-900">Ravi Kumar</h4>
-                    <span className="text-xs text-[#F5A623] font-bold">★ 4.8</span>
-                  </div>
-                  <p className="text-xs text-slate-500 font-medium">Auto • TN 72 AB 4587</p>
-                  <p className="text-xs text-slate-900 font-bold mt-0.5">ETA: 5 min</p>
+          {/* Right Desktop Full-Height Interactive Map */}
+          <section className="flex-1 h-full relative z-10 overflow-hidden bg-slate-100">
+            {/* Top Floating Non-Overlapping Map Bar */}
+            <div className="absolute top-4 left-4 right-4 z-20 flex items-center justify-between gap-4 pointer-events-none">
+              <div className="pointer-events-auto bg-white/95 backdrop-blur-md rounded-xl px-4 py-2.5 shadow-md border border-slate-200 flex items-center gap-3 max-w-md">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 flex-shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-950 truncate">
+                    {pickup.name} → {destination.name}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Tirunelveli City Route • {distanceKm} km • ~{durationMin} min
+                  </p>
                 </div>
               </div>
 
-              {/* Call & WhatsApp Pill Buttons */}
-              <div className="grid grid-cols-2 gap-3 pt-1">
-                <button
-                  onClick={handleCallDriver}
-                  className="py-2.5 rounded-full border border-blue-500 bg-blue-50 text-blue-600 font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-blue-100 transition-colors"
-                >
-                  <Phone className="w-3.5 h-3.5 text-blue-500" />
-                  <span>Call</span>
-                </button>
-
-                <button
-                  onClick={handleWhatsAppDriver}
-                  className="py-2.5 rounded-full border border-emerald-500 bg-emerald-50 text-emerald-600 font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-emerald-100 transition-colors"
-                >
-                  <MessageCircle className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>WhatsApp</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Track Ride Primary Solid Yellow Button */}
-            <div className="w-full pt-2">
               <button
-                onClick={handleTrackRideClick}
-                className="w-full py-4 rounded-full bg-[#F5A623] hover:bg-[#e59b20] active:scale-[0.98] text-slate-950 font-black text-sm shadow-[0_4px_15px_rgba(245,166,35,0.4)] transition-all"
+                type="button"
+                onClick={() => handleOpenAdjustMap('pickup')}
+                className="pointer-events-auto bg-white/95 hover:bg-white text-slate-900 font-semibold text-xs px-3.5 py-2.5 rounded-xl shadow-md border border-slate-200 flex items-center gap-2 transition-colors cursor-pointer"
               >
-                Track Ride
+                <Maximize2 className="w-3.5 h-3.5 text-amber-600" />
+                <span>Adjust Pin on Map</span>
               </button>
             </div>
-          </div>
 
-          {/* Bottom Temple Gopurams Silhouette */}
-          <div className="w-full h-20 text-[#F5A623]/60 flex items-end justify-center overflow-hidden z-10">
-            <img
-              src="/assets/temple_skyline.svg"
-              alt="Temple Skyline"
-              className="w-full h-auto object-cover"
-            />
-          </div>
-        </div>
-      )}
-
-      {/* ------------------------------------------------------------- */}
-      {/* 4. LIVE TRACKING SCREEN (Exact match to Live Tracking in image)*/}
-      {/* ------------------------------------------------------------- */}
-      {screenStage === 'tracking' && (
-        <div className="flex-1 flex flex-col justify-between max-w-md mx-auto w-full bg-slate-900 sm:rounded-[40px] sm:my-3 sm:shadow-[0_25px_60px_-15px_rgba(0,0,0,0.7)] overflow-hidden relative border-0 sm:border-[10px] border-slate-900 ring-1 ring-slate-800">
-          {/* Full Screen Map Layer */}
-          <div className="absolute inset-0 z-0">
+            {/* Interactive Map (topBar disabled so zero overlap with desktop header) */}
             <TamilNaduMap
               pickup={pickup}
               destination={destination}
@@ -515,101 +710,38 @@ export const CustomerHomePage: React.FC = () => {
               driverCoords={driverCoords}
               vehicleType={vehicleType}
               interactive={true}
+              showCenterControls={true}
+              showTopBar={false}
+              onMapClick={handleMapClick}
+              onLocateGps={handleUseLiveGps}
             />
-          </div>
 
-          {/* Top Floating Pill: Green Dot, Driver Arriving, ETA: 5 min */}
-          <div className="p-4 z-20">
-            <div className="bg-white/95 backdrop-blur-md rounded-2xl px-4 py-2.5 shadow-lg border border-slate-200 flex items-center gap-3 w-fit mx-auto">
-              <span className="w-3 h-3 rounded-full bg-emerald-500 animate-pulse"></span>
+            {/* Bottom-Left Compact Route Summary (clears bottom-right zoom & GPS controls) */}
+            <div className="absolute bottom-5 left-4 z-20 bg-white/95 backdrop-blur-md text-slate-900 rounded-xl px-4 py-2.5 shadow-md border border-slate-200 flex items-center gap-4 text-xs pointer-events-auto">
               <div>
-                <span className="font-extrabold text-slate-900 text-xs block leading-tight">
-                  Driver Arriving
+                <span className="text-[10px] uppercase tracking-wide text-slate-500 font-semibold block">
+                  Distance
                 </span>
-                <span className="text-[11px] text-slate-500 font-semibold block leading-tight">
-                  ETA: 5 min
+                <span className="font-extrabold text-slate-950">{distanceKm} km</span>
+              </div>
+              <div className="w-px h-6 bg-slate-200" />
+              <div>
+                <span className="text-[10px] uppercase tracking-wide text-slate-500 font-semibold block">
+                  Time
+                </span>
+                <span className="font-extrabold text-slate-950">{durationMin} min</span>
+              </div>
+              <div className="w-px h-6 bg-slate-200" />
+              <div>
+                <span className="text-[10px] uppercase tracking-wide text-slate-500 font-semibold block">
+                  Meter Fare
+                </span>
+                <span className="font-extrabold text-amber-700">
+                  ₹{fareMin}–{fareMax}
                 </span>
               </div>
             </div>
-          </div>
-
-          {/* Bottom Floating Drawer: Step Timeline + Driver Bar */}
-          <div className="p-4 z-20 space-y-3">
-            <div className="bg-white/95 backdrop-blur-md rounded-3xl p-4 shadow-2xl border border-slate-200 space-y-4">
-              {/* Step Timeline Indicator: Assigned --- Arriving --- On Trip --- Reached */}
-              <div className="flex items-center justify-between px-2 pt-1">
-                {[
-                  { name: 'Assigned', state: 'done' },
-                  { name: 'Arriving', state: 'active' },
-                  { name: 'On Trip', state: 'pending' },
-                  { name: 'Reached', state: 'pending' },
-                ].map((step, idx) => (
-                  <div key={idx} className="flex flex-col items-center">
-                    <div
-                      className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold ${
-                        step.state === 'done' || step.state === 'active'
-                          ? 'bg-blue-600 text-white shadow-sm'
-                          : 'bg-slate-200 text-slate-400'
-                      }`}
-                    >
-                      {step.state === 'done' || step.state === 'active' ? (
-                        <Check className="w-3.5 h-3.5 stroke-[3]" />
-                      ) : (
-                        <span>●</span>
-                      )}
-                    </div>
-                    <span className="text-[10px] font-semibold text-slate-600 mt-1">
-                      {step.name}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Driver Bar: Photo, Ravi Kumar ★ 4.8, TN 72 AB 4587, Circular Phone, Circular WhatsApp */}
-              <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                <div className="flex items-center gap-3">
-                  <img
-                    src="https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=160&q=80"
-                    alt="Ravi Kumar"
-                    className="w-11 h-11 rounded-full object-cover border-2 border-[#F5A623]"
-                  />
-                  <div>
-                    <div className="flex items-center gap-1.5">
-                      <h4 className="font-extrabold text-sm text-slate-900">Ravi Kumar</h4>
-                      <span className="text-xs text-[#F5A623] font-bold">★ 4.8</span>
-                    </div>
-                    <span className="text-xs text-slate-500 font-mono">TN 72 AB 4587</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={handleCallDriver}
-                    className="w-9 h-9 rounded-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow transition-colors"
-                    title="Call Ravi"
-                  >
-                    <Phone className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={handleWhatsAppDriver}
-                    className="w-9 h-9 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center shadow transition-colors"
-                    title="WhatsApp Ravi"
-                  >
-                    <MessageCircle className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Complete demo trip button */}
-              <button
-                onClick={handleSimulateFinishTrip}
-                className="w-full py-2.5 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors shadow"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Simulate Trip Finish (Arrived at Junction)</span>
-              </button>
-            </div>
-          </div>
+          </section>
         </div>
       )}
 
@@ -627,7 +759,6 @@ export const CustomerHomePage: React.FC = () => {
         }}
       />
 
-      {/* Full-Screen "Move map to adjust location" Modal (Matching User's Reference) */}
       <AdjustLocationMapModal
         isOpen={isAdjustMapOpen}
         onClose={() => setIsAdjustMapOpen(false)}
@@ -644,12 +775,6 @@ export const CustomerHomePage: React.FC = () => {
             ? 'Move map to adjust location'
             : 'Move map to set destination'
         }
-      />
-
-      <AiBookingSheet
-        isOpen={isAiSheetOpen}
-        onClose={() => setIsAiSheetOpen(false)}
-        onApplyIntent={() => setScreenStage('route')}
       />
 
       {completedBookingToReview && (
