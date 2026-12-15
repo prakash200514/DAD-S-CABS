@@ -49,19 +49,19 @@ const SEED_BOOKINGS: Booking[] = [
     customerName: 'Karthik Raja',
     customerPhone: '+91 98401 23456',
     driverId: 'drv-02',
-    vehicleType: 'CAB',
-    pickup: TAMIL_NADU_LOCATIONS[2], // Vannarpettai
-    destination: TAMIL_NADU_LOCATIONS[4], // New Bus stand
+    vehicleType: 'AUTO',
+    pickup: TAMIL_NADU_LOCATIONS[2], // Nellaiappar Temple
+    destination: TAMIL_NADU_LOCATIONS[4], // Vannarpettai Roundana
     distanceKm: 4.2,
-    estimatedDurationMin: 10,
-    estimatedFare: 145,
-    finalFare: 150,
+    estimatedDurationMin: 11,
+    estimatedFare: 85,
+    finalFare: 90,
     paymentMethod: 'CASH',
     status: 'COMPLETED',
     createdAt: '2026-11-18T18:10:00Z',
     completedAt: '2026-11-18T18:25:00Z',
     rating: 4,
-    feedback: 'Good AC cab, on time.',
+    feedback: 'Quick auto pickup near Roundana, fair meter fare.',
   },
   {
     id: 'bkg-1022',

@@ -82,11 +82,11 @@ export const RideCompletedModal: React.FC<RideCompletedModalProps> = ({
         </div>
 
         {/* Driver Snapshot */}
-        <div className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-slate-800/40 rounded-2xl">
+        <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-2xl border border-slate-200">
           <img
-            src={booking.driver?.avatar || 'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=160&q=80'}
+            src="/assets/driver-avatar.svg"
             alt="Driver"
-            className="w-10 h-10 rounded-xl object-cover border border-amber-500"
+            className="w-10 h-10 rounded-full object-cover border border-amber-400 bg-amber-50"
           />
           <div className="flex-1">
             <p className="text-xs font-bold text-gray-900 dark:text-white">

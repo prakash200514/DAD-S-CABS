@@ -571,15 +571,33 @@ export const CustomerHomePage: React.FC = () => {
       {/* ------------------------------------------------------------- */}
       {!isDesktop && (
         <div className="flex-1 flex flex-col h-full min-h-0 overflow-y-auto bg-white">
-          {/* Mobile Top App Bar */}
+          {/* Mobile / Tablet Top App Bar */}
           <header className="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-white sticky top-0 z-20">
-            <BrandLogo variant="light" size="sm" showTagline={false} showBadge={false} />
-            <Link
-              to="/"
-              className="text-xs font-semibold text-slate-600 hover:text-slate-950 px-2.5 py-1 rounded-md border border-slate-200"
-            >
-              Tariff &amp; Info
+            <Link to="/" title="Home & Tariff">
+              <BrandLogo variant="light" size="sm" showTagline={false} showBadge={false} />
             </Link>
+            <div className="flex items-center gap-3">
+              <Link
+                to="/app/history"
+                className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-950"
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>Bookings</span>
+              </Link>
+              <Link
+                to="/app/profile"
+                className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-950"
+              >
+                <User className="w-3.5 h-3.5" />
+                <span>Account</span>
+              </Link>
+              <Link
+                to="/"
+                className="text-xs font-semibold text-slate-700 hover:text-slate-950 px-2.5 py-1 rounded-md border border-slate-200"
+              >
+                Tariff &amp; Info
+              </Link>
+            </div>
           </header>
 
           {/* Mobile Interactive Map Preview */}
